@@ -59,3 +59,44 @@ if (kind === 'realistic') {
   });
   reduced.addEventListener('change',()=>{if(reduced.matches)slots.forEach(s=>{cancelAnimationFrame(s.frame);s.renderer.render(1);s.frame=0;});});
 }
+
+if (kind === 'flat') {
+  await import('./hero-options.js');
+  await import('../motion/delivery-sliders.js');
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.intersectionRatio < .65) continue;
+      observer.unobserve(entry.target);
+      draw(entry.target, 1320, 140);
+    }
+  }, {threshold: .65});
+
+  function draw(svg, duration, delay = 0) {
+    const paths = [...svg.querySelectorAll('path')];
+    if (reduced.matches || paths.some(path => path.getAnimations().length)) return;
+    // Allocate time by contour length, with a modest overlap between pen strokes.
+    const lengths = paths.map(path => path.getTotalLength());
+    const total = lengths.reduce((sum, length) => sum + length, 0);
+    let offset = 0;
+    paths.forEach((path, index) => {
+      const share = lengths[index] / total;
+      path.animate(
+        [{strokeDasharray:'1 1', strokeDashoffset:'1'}, {strokeDasharray:'1 1', strokeDashoffset:'0'}],
+        {duration:duration*(share*.84+.16), delay:delay+duration*offset*.84,
+         easing:'cubic-bezier(.3,0,.3,1)', fill:'backwards'}
+      );
+      offset += share;
+    });
+  }
+
+  const icons = document.querySelectorAll('.service-glyph');
+  icons.forEach(svg => {
+    observer.observe(svg);
+    const card = svg.closest('.service-card');
+    card.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') draw(svg, 1100); });
+    card.addEventListener('focusin', () => draw(svg, 1100));
+  });
+  reduced.addEventListener('change', () => {
+    if (reduced.matches) icons.forEach(svg => svg.getAnimations({subtree:true}).forEach(a => a.cancel()));
+  });
+}

@@ -83,7 +83,6 @@ return async function replay(figure){
 };
 }
 
-export function mountLineIcons(root){
 const ns='http://www.w3.org/2000/svg';
 function sEl(name,attrs={}){const el=document.createElementNS(ns,name);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));return el}
 
@@ -98,16 +97,9 @@ const ROUTES={
  special:['m10 21 17-9 17 9-17 9-17-9Z','M10 21v21l17 9V30M44 21v8','m18 17 17 9v5','M45 33c4 3 8 4 12 5-1 10-5 17-12 21-7-4-11-11-12-21 4-1 8-2 12-5Z'],
  receive:['m18 21 15-8 15 8-15 8-15-8Z','M18 21v17l15 8 15-8V21M33 29v17','m25 17 16 8v8','M9 47c6-3 9-1 14 2l8 4 13-5c4-1 6 3 3 6L29 61l-20-7']
 };
-const iconObserver=new IntersectionObserver(entries=>{
-  for(const entry of entries)if(entry.intersectionRatio>=.64){
-    entry.target.draw(ICON_ENTRY_DURATION);
-    iconObserver.unobserve(entry.target);
-  }
-},{threshold:.64});
-
-for(const slot of root.querySelectorAll('[data-line-icon]')){
+export function prepareLineIcon(slot, kind){
   const svg=sEl('svg',{width:64,height:64,viewBox:'0 0 64 64',fill:'none','aria-hidden':'true'});
-  for(const d of ROUTES[slot.dataset.lineIcon])svg.append(sEl('path',{d,stroke:'currentColor','stroke-width':1.55,'stroke-linecap':'round','stroke-linejoin':'round'}));
+  for(const d of ROUTES[kind])svg.append(sEl('path',{d,stroke:'currentColor','stroke-width':1.55,'stroke-linecap':'round','stroke-linejoin':'round'}));
   slot.append(svg);
   const paths=[...svg.querySelectorAll('path')].map(path=>({path,length:path.getTotalLength()+1}));
   let animations=[];
@@ -120,13 +112,26 @@ for(const slot of root.querySelectorAll('[data-line-icon]')){
       {strokeDasharray:String(length),strokeDashoffset:0}
     ],{duration:total-spread,delay:index/Math.max(1,paths.length-1)*spread,easing:'cubic-bezier(.42,0,.2,1)',fill:'both'}));
   };
+  return () => animations.some(animation=>animation.playState==='running');
+}
+
+export function mountLineIcons(root){
+const iconObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.intersectionRatio>=.64){
+    entry.target.draw(ICON_ENTRY_DURATION);
+    iconObserver.unobserve(entry.target);
+  }
+},{threshold:.64});
+
+for(const slot of root.querySelectorAll('[data-line-icon]')){
+  const isDrawing=prepareLineIcon(slot,slot.dataset.lineIcon);
   const card=slot.closest('.service-card, .demo-icon');
   if(card){
     const replay=()=>{
       if(!slot.classList.contains('is-drawn')){
         iconObserver.unobserve(slot);
         slot.draw(ICON_ENTRY_DURATION);
-      }else if(!animations.some(animation=>animation.playState==='running'))slot.draw();
+      }else if(!isDrawing())slot.draw();
     };
     iconObserver.observe(slot);
     card.addEventListener('pointerenter',replay);
@@ -235,7 +240,7 @@ return { restart(){ playing=!reduced.matches; showStage(0); } };
 
 export function mountHomeGlobe(globeElement){
 const globe=new GlobeScene(globeElement,{
-  dimensional:true,
+  dimensional:true, entrance:true,
   showGrid:globeElement.dataset.globeGrid!=='false',
   showHubLabel:globeElement.dataset.globeHubLabel!=='false'
 });
