@@ -294,3 +294,12 @@
   .closing [data-view="icons"] .route-medallion { width: clamp(60px,17vw,90px); }
   .closing [data-view="icons"] .delivery-copy h5 { font-size: 24px; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-ready #h05-warehouse-scene image {
+    transform-box: fill-box;
+    transform-origin: 60% 55%;
+    animation: warehouse-zoom 4s ease-in-out infinite alternate;
+  }
+  @keyframes warehouse-zoom { to { transform: scale(1.09); } }
+}
